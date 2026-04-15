@@ -1,24 +1,25 @@
 function solve(problemText) {
-  // Normalize unicode operators to ASCII
-  const text = problemText
-    .replace(/×/g, '*')
-    .replace(/÷/g, '/')
-    .replace(/−/g, '-');
+  const text = problemText.trim();
 
-  const match = text.match(/(-?\d+)\s*([+\-*/])\s*(-?\d+)/);
-  if (!match) return null;
+  // Try each operator pattern explicitly using the actual unicode characters
+  let match;
 
-  const a = parseInt(match[1], 10);
-  const op = match[2];
-  const b = parseInt(match[3], 10);
+  match = text.match(/(\d+)\s*\+\s*(\d+)/);
+  if (match) return parseInt(match[1], 10) + parseInt(match[2], 10);
 
-  switch (op) {
-    case '+': return a + b;
-    case '-': return a - b;
-    case '*': return a * b;
-    case '/': return a / b;
-    default: return null;
-  }
+  // Unicode minus (U+2212), en-dash (U+2013), em-dash (U+2014), and regular hyphen
+  match = text.match(/(\d+)\s*[\u2212\u2013\u2014\-]\s*(\d+)/);
+  if (match) return parseInt(match[1], 10) - parseInt(match[2], 10);
+
+  // Unicode multiplication sign
+  match = text.match(/(\d+)\s*[×\*]\s*(\d+)/);
+  if (match) return parseInt(match[1], 10) * parseInt(match[2], 10);
+
+  // Unicode division sign
+  match = text.match(/(\d+)\s*[÷\/]\s*(\d+)/);
+  if (match) return parseInt(match[1], 10) / parseInt(match[2], 10);
+
+  return null;
 }
 
 function setNativeValue(input, value) {
@@ -29,10 +30,15 @@ function setNativeValue(input, value) {
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-function tick() {
-  const problemEl = document.querySelector('span.problem');
+// Track how many digits have been "typed" for the current problem
+let currentProblem = '';
+let digitIndex = 0;
+
+document.addEventListener('keydown', (e) => {
   const answerEl = document.querySelector('input.answer');
-  if (!problemEl || !answerEl) return;
+  const problemEl = document.querySelector('span.problem');
+  if (!answerEl || !problemEl) return;
+  if (document.activeElement !== answerEl) return;
 
   const problemText = problemEl.textContent.trim();
   if (!problemText) return;
@@ -40,32 +46,45 @@ function tick() {
   const answer = solve(problemText);
   if (answer === null) return;
 
-  setNativeValue(answerEl, String(answer));
-  answerEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true }));
-  answerEl.dispatchEvent(new KeyboardEvent('keypress', { key: 'Enter', keyCode: 13, bubbles: true }));
-  answerEl.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', keyCode: 13, bubbles: true }));
-}
+  const digits = String(answer);
 
-// Run every 50ms for fast solving
-const interval = setInterval(tick, 50);
-
-// Stop when game ends (timer hits 0)
-const observer = new MutationObserver(() => {
-  const timeEl = document.querySelector('span.left');
-  if (timeEl && timeEl.textContent.includes('0')) {
-    // Check if end screen is visible
-    const endDiv = document.querySelector('div.end');
-    if (endDiv && endDiv.offsetParent !== null) {
-      clearInterval(interval);
-      observer.disconnect();
-    }
+  // Reset index if it's a new problem
+  if (problemText !== currentProblem) {
+    currentProblem = problemText;
+    digitIndex = 0;
   }
-});
 
-observer.observe(document.getElementById('game') || document.body, {
-  childList: true,
-  subtree: true,
-  characterData: true,
-});
+  // Only intercept number keys and backspace
+  if (e.key === 'Enter' || e.key === 'Tab') return;
+
+  if (e.key === 'Backspace') {
+    e.preventDefault();
+    e.stopPropagation();
+    if (digitIndex > 0) {
+      digitIndex--;
+      setNativeValue(answerEl, digits.slice(0, digitIndex));
+    }
+    return;
+  }
+
+  // Ignore non-character keys (Shift, Ctrl, etc.)
+  if (e.key.length !== 1) return;
+
+  e.preventDefault();
+  e.stopPropagation();
+
+  digitIndex++;
+
+  if (digitIndex >= digits.length) {
+    // Last digit — fill full answer and submit
+    setNativeValue(answerEl, digits);
+    answerEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true }));
+    answerEl.dispatchEvent(new KeyboardEvent('keypress', { key: 'Enter', keyCode: 13, bubbles: true }));
+    answerEl.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', keyCode: 13, bubbles: true }));
+  } else {
+    // Show digits typed so far
+    setNativeValue(answerEl, digits.slice(0, digitIndex));
+  }
+}, true);
 
 console.log('Zetamac Bot active');
