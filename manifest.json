@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Zetamac Bot",
+  "version": "1.0",
+  "description": "Auto-solves Zetamac arithmetic problems",
+  "permissions": [],
+  "content_scripts": [
+    {
+      "matches": ["*://arithmetic.zetamac.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
